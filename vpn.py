@@ -13,10 +13,12 @@ import os
 import time
 import io
 import json
-import ctypes
 import threading
 import socket
+import platform
 from pathlib import Path
+
+PLATFORM = platform.system()  # 'Windows', 'Darwin', 'Linux'
 
 try:
     import urllib.request as urllib_request
@@ -25,10 +27,21 @@ except ImportError:
     sys.exit(1)
 
 VPNGATE_API = "https://www.vpngate.net/api/iphone/"
-OPENVPN_PATHS = [
-    r"C:\Program Files\OpenVPN\bin\openvpn.exe",
-    r"C:\Program Files (x86)\OpenVPN\bin\openvpn.exe",
-]
+OPENVPN_PATHS = {
+    "Windows": [
+        r"C:\Program Files\OpenVPN\bin\openvpn.exe",
+        r"C:\Program Files (x86)\OpenVPN\bin\openvpn.exe",
+    ],
+    "Darwin": [
+        "/usr/local/sbin/openvpn",       # Homebrew (Intel)
+        "/opt/homebrew/sbin/openvpn",    # Homebrew (Apple Silicon)
+        "/usr/sbin/openvpn",
+    ],
+    "Linux": [
+        "/usr/sbin/openvpn",
+        "/usr/bin/openvpn",
+    ],
+}
 CONFIG_DIR = Path(__file__).parent / "configs"
 CONFIG_DIR.mkdir(exist_ok=True)
 CACHE_FILE = Path(__file__).parent / "server_cache.json"
@@ -89,14 +102,18 @@ def sort_by_cache(servers):
 
 
 def is_admin():
-    try:
-        return ctypes.windll.shell32.IsUserAnAdmin()
-    except Exception:
-        return False
+    if PLATFORM == "Windows":
+        try:
+            import ctypes
+            return ctypes.windll.shell32.IsUserAnAdmin()
+        except Exception:
+            return False
+    else:
+        return os.geteuid() == 0
 
 
 def find_openvpn():
-    for path in OPENVPN_PATHS:
+    for path in OPENVPN_PATHS.get(PLATFORM, []):
         if os.path.exists(path):
             return path
     return None
@@ -311,7 +328,10 @@ def try_connect_server(openvpn, server, timeout=40):
 def connect(server_index=0):
     if not is_admin():
         print("ERROR: OpenVPN requires administrator privileges.")
-        print("       Right-click vpn.py and run as Administrator, or run from an admin terminal.")
+        if PLATFORM == "Windows":
+            print("       Right-click vpn.py and run as Administrator, or run from an admin terminal.")
+        else:
+            print("       Run with: sudo python3 vpn.py connect")
         sys.exit(1)
 
     openvpn = find_openvpn()
@@ -405,28 +425,34 @@ def list_servers():
 
 def status():
     try:
-        result = subprocess.run(
-            ["tasklist", "/FI", "IMAGENAME eq openvpn.exe"],
-            capture_output=True, text=True
-        )
-        if "openvpn.exe" in result.stdout:
-            print("VPN Status: CONNECTED (OpenVPN process running)")
+        if PLATFORM == "Windows":
+            result = subprocess.run(
+                ["tasklist", "/FI", "IMAGENAME eq openvpn.exe"],
+                capture_output=True, text=True
+            )
+            running = "openvpn.exe" in result.stdout
         else:
-            print("VPN Status: DISCONNECTED")
+            result = subprocess.run(["pgrep", "-x", "openvpn"], capture_output=True)
+            running = result.returncode == 0
+
+        print("VPN Status: CONNECTED (OpenVPN running)" if running else "VPN Status: DISCONNECTED")
     except Exception as e:
         print(f"Could not check status: {e}")
 
 
 def disconnect():
     try:
-        result = subprocess.run(
-            ["taskkill", "/F", "/IM", "openvpn.exe"],
-            capture_output=True, text=True
-        )
-        if "SUCCESS" in result.stdout:
-            print("Disconnected.")
+        if PLATFORM == "Windows":
+            result = subprocess.run(
+                ["taskkill", "/F", "/IM", "openvpn.exe"],
+                capture_output=True, text=True
+            )
+            success = "SUCCESS" in result.stdout
         else:
-            print("No active VPN connection found.")
+            result = subprocess.run(["pkill", "-x", "openvpn"], capture_output=True)
+            success = result.returncode == 0
+
+        print("Disconnected." if success else "No active VPN connection found.")
     except Exception as e:
         print(f"Error: {e}")
 

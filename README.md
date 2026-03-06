@@ -20,10 +20,17 @@ No accounts. No credit cards. No servers to maintain.
 
 ## Requirements
 
-- **Windows 10/11**
-- **Python 3.8+** — [python.org](https://www.python.org/downloads/)
-- **OpenVPN 2.6+** — [openvpn.net/community-downloads](https://openvpn.net/community-downloads/)
-  - During OpenVPN install, make sure **TAP-Windows Adapter** and **OpenVPN Service** are checked
+- **Python 3.8+**
+- **OpenVPN 2.6+**
+
+| Platform | Python | OpenVPN |
+|---|---|---|
+| Windows 10/11 | [python.org](https://www.python.org/downloads/) | [openvpn.net](https://openvpn.net/community-downloads/) |
+| macOS | Pre-installed or [python.org](https://www.python.org/downloads/) | `brew install openvpn` |
+| Linux (Debian/Ubuntu) | Pre-installed | `sudo apt install openvpn` |
+| Linux (Fedora/RHEL) | Pre-installed | `sudo dnf install openvpn` |
+
+> **Windows:** During OpenVPN install, make sure **TAP-Windows Adapter** and **OpenVPN Service** are checked.
 
 ---
 
@@ -31,13 +38,13 @@ No accounts. No credit cards. No servers to maintain.
 
 1. Clone the repo:
    ```
-   git clone https://github.com/yourusername/vpn-japan.git
+   git clone https://github.com/Humanbulai/vpn-japan.git
    cd vpn-japan
    ```
 
-2. Install OpenVPN if you haven't already (link above).
+2. Install OpenVPN for your platform (see table above).
 
-3. That's it. No pip installs needed.
+3. That's it. No pip installs needed — pure Python standard library.
 
 ---
 
@@ -45,16 +52,28 @@ No accounts. No credit cards. No servers to maintain.
 
 ### One-click (recommended)
 
-Double-click **`connect_japan.bat`** — it auto-requests admin and connects immediately.
+**Windows:** Double-click **`connect_japan.bat`** — auto-elevates to admin and connects.
+
+**macOS / Linux:**
+```bash
+chmod +x connect_japan.sh
+./connect_japan.sh
+```
 
 ---
 
 ### Command line
 
-All commands must be run from an **admin terminal** (right-click Command Prompt → Run as administrator).
+**Windows:** Run from an admin terminal (right-click Command Prompt → Run as administrator).
+
+**macOS / Linux:** Prefix with `sudo`.
 
 ```
+# Windows (admin terminal)
 python vpn.py connect
+
+# macOS / Linux
+sudo python3 vpn.py connect
 ```
 Connect to the best available Japan server. Tries cached known-good servers first, then probes live servers by latency.
 
