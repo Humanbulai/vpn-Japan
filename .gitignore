@@ -1,0 +1,4 @@
+configs/
+server_cache.json
+__pycache__/
+*.pyc
